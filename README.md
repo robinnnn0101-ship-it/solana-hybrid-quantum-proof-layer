@@ -54,6 +54,15 @@ This gives immediate quantum resistance while remaining fully compatible with cu
 
 ---
 
+## Advanced Features
+
+- **Key Rotation** — Safe rotation of classical or PQ keys with no security gap (`docs/key-rotation.md`)
+- **Hybrid KEM** — Quantum-resistant encryption for state and messages (`docs/hybrid-kem.md`)
+- **Algorithm Agility** — Easy path to stronger or alternative PQ algorithms (`docs/algorithm-agility.md`)
+- **Formal Properties** — Documented security goals (`docs/security-properties.md`)
+
+---
+
 ## Quick Start
 
 ```bash
@@ -77,7 +86,7 @@ cd ../../sdk && npm install && npm run build
 ├── SECURITY.md
 ├── CONTRIBUTING.md
 ├── docs/
-├── crates/hybrid-sig/          # Working Rust core (Ed25519 + ML-DSA-65)
+├── crates/hybrid-sig/          # Working Rust core (Ed25519 + ML-DSA-65 + rotation)
 ├── programs/hybrid-verifier/   # Anchor program interface
 ├── sdk/                        # TypeScript SDK
 ├── examples/
@@ -105,6 +114,7 @@ cd ../../sdk && npm install && npm run build
 |------------------------------|-----------------|
  Hybrid signature design       | Complete        |
  Rust core (Ed25519 + ML-DSA)  | **Working**     |
+ Key rotation                  | **Implemented** |
  TypeScript SDK                | **Ready**       |
  Anchor program                | **Scaffolded**  |
  Audit / formal review         | Ready for review|
