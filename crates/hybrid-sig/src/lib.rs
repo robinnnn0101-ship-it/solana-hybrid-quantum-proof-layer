@@ -9,6 +9,9 @@
 
 pub mod error;
 pub mod rotation;
+pub mod types;
+pub mod verify;
+pub mod keygen;
 
 use sha2::{Digest, Sha256};
 use ed25519_dalek::{SigningKey as EdSigningKey, VerifyingKey as EdVerifyingKey, Signature as EdSignature, Signer, Verifier};
