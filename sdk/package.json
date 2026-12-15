@@ -1,0 +1,19 @@
+{
+  "name": "@vexlore/hybrid-quantum-proof",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for Hybrid Quantum-Proof Layer for Solana",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"Add tests\" && exit 0"
+  },
+  "keywords": ["solana", "post-quantum", "hybrid", "ml-dsa", "vexlore"],
+  "license": "MIT",
+  "dependencies": {
+    "@solana/web3.js": "^1.95.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0"
+  }
+}
