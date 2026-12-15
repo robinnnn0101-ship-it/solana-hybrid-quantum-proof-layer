@@ -1,21 +1,21 @@
 //! Hybrid Quantum-Proof Signature Layer for Solana
 //!
-//! Binds Ed25519 (classical) with post-quantum signatures (ML-DSA / Dilithium).
-//! Provides a practical path to quantum resistance without breaking Solana compatibility.
+//! Combines Ed25519 (classical, Solana-native) with ML-DSA-65 (NIST FIPS 204 / Dilithium).
+//! Provides immediate compatibility + long-term quantum resistance.
 //!
-//! # Status
-//! Reference design + binding logic. Full PQ algorithm integration forthcoming.
-//!
-//! # Security
-//! See `/docs/hybrid-scheme.md` and `/docs/threat-model.md`.
+//! # Hybrid Binding
+//! Both public keys are bound via SHA-256 domain-separated hash.
+//! Signatures cover the message + binding to prevent substitution attacks.
 
 use sha2::{Digest, Sha256};
-use ed25519_dalek::{SigningKey, VerifyingKey, Signature, Signer, Verifier};
+use ed25519_dalek::{SigningKey as EdSigningKey, VerifyingKey as EdVerifyingKey, Signature as EdSignature, Signer, Verifier};
+use ml_dsa::{MlDsa65, Keypair as MlDsaKeypair, SigningKey as MlDsaSigningKey, VerifyingKey as MlDsaVerifyingKey, Signature as MlDsaSignature};
+use rand::rngs::OsRng;
 
-/// Domain separator for hybrid binding to prevent cross-protocol attacks.
+/// Domain separator for hybrid binding.
 const DOMAIN: &[u8] = b"VEXLORE-HYBRID-QP-SOLANA-v1";
 
-/// Compute the hybrid public key binding hash.
+/// Compute binding hash of classical + PQ public keys.
 pub fn hybrid_binding(classical_pk: &[u8], pq_pk: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(DOMAIN);
@@ -24,59 +24,93 @@ pub fn hybrid_binding(classical_pk: &[u8], pq_pk: &[u8]) -> [u8; 32] {
     hasher.finalize().into()
 }
 
-/// Hybrid signature container (classical + placeholder for PQ).
-#[derive(Debug, Clone)]
-pub struct HybridSignature {
-    pub classical: Signature,
-    /// Placeholder: in full implementation this will be ML-DSA signature bytes.
-    pub pq_signature: Vec<u8>,
+/// Full hybrid keypair (classical + post-quantum).
+#[derive(Debug)]
+pub struct HybridKeypair {
+    pub classical_sk: EdSigningKey,
+    pub classical_pk: EdVerifyingKey,
+    pub pq_sk: MlDsaSigningKey<MlDsa65>,
+    pub pq_pk: MlDsaVerifyingKey<MlDsa65>,
     pub binding: [u8; 32],
 }
 
-/// Generate a classical Solana-compatible keypair (Ed25519).
-pub fn generate_classical_keypair() -> (SigningKey, VerifyingKey) {
-    let signing = SigningKey::generate(&mut rand::thread_rng());
-    let verifying = signing.verifying_key();
-    (signing, verifying)
+/// Hybrid signature (both algorithms).
+#[derive(Debug, Clone)]
+pub struct HybridSignature {
+    pub classical: EdSignature,
+    pub pq: MlDsaSignature<MlDsa65>,
+    pub binding: [u8; 32],
 }
 
-/// Create a hybrid signature over a message.
-///
-/// In production the PQ signature is produced by ML-DSA.Sign.
-pub fn sign_hybrid(
-    classical_sk: &SigningKey,
-    classical_pk: &VerifyingKey,
-    pq_pk: &[u8],
-    message: &[u8],
-) -> HybridSignature {
-    let binding = hybrid_binding(classical_pk.as_bytes(), pq_pk);
+impl HybridKeypair {
+    /// Generate a fresh hybrid keypair.
+    pub fn generate() -> Self {
+        let classical_sk = EdSigningKey::generate(&mut OsRng);
+        let classical_pk = classical_sk.verifying_key();
 
-    // Message to be signed includes the binding for integrity
-    let mut signed_payload = message.to_vec();
-    signed_payload.extend_from_slice(&binding);
+        let pq_keypair = MlDsaKeypair::<MlDsa65>::generate(&mut OsRng);
+        let pq_sk = pq_keypair.signing_key();
+        let pq_pk = pq_keypair.verifying_key();
 
-    let classical_sig = classical_sk.sign(&signed_payload);
+        let binding = hybrid_binding(classical_pk.as_bytes(), pq_pk.as_bytes());
 
-    // Placeholder PQ signature (real implementation replaces this)
-    let pq_sig = vec![0u8; 32]; // stub
+        Self {
+            classical_sk,
+            classical_pk,
+            pq_sk,
+            pq_pk,
+            binding,
+        }
+    }
 
-    HybridSignature {
-        classical: classical_sig,
-        pq_signature: pq_sig,
-        binding,
+    /// Sign a message with both algorithms (hybrid).
+    pub fn sign(&self, message: &[u8]) -> HybridSignature {
+        let mut payload = message.to_vec();
+        payload.extend_from_slice(&self.binding);
+
+        let classical = self.classical_sk.sign(&payload);
+        let pq = self.pq_sk.sign(&payload);
+
+        HybridSignature {
+            classical,
+            pq,
+            binding: self.binding,
+        }
     }
 }
 
-/// Verify the classical half of a hybrid signature (always available today).
-pub fn verify_classical(
-    classical_pk: &VerifyingKey,
+/// Verify hybrid signature.
+/// Returns true if both classical and PQ signatures are valid against the binding.
+pub fn verify_hybrid(
+    classical_pk: &EdVerifyingKey,
+    pq_pk: &MlDsaVerifyingKey<MlDsa65>,
     message: &[u8],
-    hybrid_sig: &HybridSignature,
+    sig: &HybridSignature,
 ) -> bool {
-    let mut signed_payload = message.to_vec();
-    signed_payload.extend_from_slice(&hybrid_sig.binding);
+    // Recompute binding to prevent substitution
+    let expected_binding = hybrid_binding(classical_pk.as_bytes(), pq_pk.as_bytes());
+    if expected_binding != sig.binding {
+        return false;
+    }
 
-    classical_pk.verify(&signed_payload, &hybrid_sig.classical).is_ok()
+    let mut payload = message.to_vec();
+    payload.extend_from_slice(&sig.binding);
+
+    let classical_ok = classical_pk.verify(&payload, &sig.classical).is_ok();
+    let pq_ok = pq_pk.verify(&payload, &sig.pq).is_ok();
+
+    classical_ok && pq_ok
+}
+
+/// Verify only the classical half (useful during transition).
+pub fn verify_classical(
+    classical_pk: &EdVerifyingKey,
+    message: &[u8],
+    sig: &HybridSignature,
+) -> bool {
+    let mut payload = message.to_vec();
+    payload.extend_from_slice(&sig.binding);
+    classical_pk.verify(&payload, &sig.classical).is_ok()
 }
 
 #[cfg(test)]
@@ -84,21 +118,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hybrid_binding_deterministic() {
-        let pk_c = [1u8; 32];
-        let pk_pq = [2u8; 32];
-        let b1 = hybrid_binding(&pk_c, &pk_pq);
-        let b2 = hybrid_binding(&pk_c, &pk_pq);
-        assert_eq!(b1, b2);
+    fn hybrid_roundtrip() {
+        let kp = HybridKeypair::generate();
+        let msg = b"Solana transaction protected against quantum computers";
+
+        let sig = kp.sign(msg);
+
+        assert!(verify_hybrid(&kp.classical_pk, &kp.pq_pk, msg, &sig));
+        assert!(verify_classical(&kp.classical_pk, msg, &sig));
     }
 
     #[test]
-    fn classical_sign_verify_roundtrip() {
-        let (sk, pk) = generate_classical_keypair();
-        let pq_pk = [42u8; 32];
-        let msg = b"quantum-proof solana transaction";
+    fn binding_mismatch_rejected() {
+        let kp1 = HybridKeypair::generate();
+        let kp2 = HybridKeypair::generate();
+        let msg = b"test";
 
-        let sig = sign_hybrid(&sk, &pk, &pq_pk, msg);
-        assert!(verify_classical(&pk, msg, &sig));
+        let sig = kp1.sign(msg);
+
+        // Wrong PQ public key should fail binding check
+        assert!(!verify_hybrid(&kp1.classical_pk, &kp2.pq_pk, msg, &sig));
     }
 }
