@@ -10,11 +10,9 @@ keywords = ["solana", "post-quantum", "dilithium", "ed25519", "hybrid"]
 categories = ["cryptography"]
 
 [dependencies]
-# ed25519-dalek for classical Solana-compatible signatures
 ed25519-dalek = "2.1"
 sha2 = "0.10"
-# Note: Full ML-DSA (Dilithium) integration via pqcrypto or similar
-# is planned. This scaffold demonstrates the hybrid binding logic.
+rand = "0.8"
 
 [dev-dependencies]
 hex = "0.4"
