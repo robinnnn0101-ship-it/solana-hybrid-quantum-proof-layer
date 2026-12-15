@@ -1,18 +1,24 @@
-// Example: Basic hybrid key binding and classical verification
+// Example: Full hybrid Ed25519 + ML-DSA-65 keypair and verification
 //
-// This demonstrates the core idea. Full PQ signing will be added
-// once ML-DSA is wired in.
+// cargo run --example basic-hybrid  (after placing in examples/ and adjusting Cargo.toml)
 
-use hybrid_sig::*;
+use hybrid_sig::HybridKeypair;
 
 fn main() {
-    let (sk, pk) = generate_classical_keypair();
-    let pq_public_key_stub = [7u8; 32]; // real PQ public key goes here
+    println!("Generating hybrid quantum-proof keypair (Ed25519 + ML-DSA-65)...");
 
-    let message = b"Transfer 1 SOL with quantum resistance";
+    let kp = HybridKeypair::generate();
+    let message = b"Transfer 1 SOL — protected against quantum computers";
 
-    let hybrid = sign_hybrid(&sk, &pk, &pq_public_key_stub, message);
+    let sig = kp.sign(message);
 
-    println!("Binding: {:x?}", hybrid.binding);
-    println!("Classical verification: {}", verify_classical(&pk, message, &hybrid));
+    let valid = hybrid_sig::verify_hybrid(
+        &kp.classical_pk,
+        &kp.pq_pk,
+        message,
+        &sig,
+    );
+
+    println!("Hybrid verification: {}", if valid { "SUCCESS" } else { "FAILED" });
+    println!("Binding: {:x?}", kp.binding);
 }
