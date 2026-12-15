@@ -12,9 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Check hybrid-sig crate
+      - name: Check and test hybrid-sig
         working-directory: crates/hybrid-sig
         run: |
           cargo check
           cargo test
-          cargo clippy -- -D warnings || true
+          cargo test --test integration
+          cargo build --bin hybrid-cli
+      - name: Workspace check
+        run: cargo check --workspace || true
