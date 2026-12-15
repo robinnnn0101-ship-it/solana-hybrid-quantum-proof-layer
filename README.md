@@ -14,7 +14,7 @@
 ## Why This Exists
 
 Quantum computers will break elliptic-curve cryptography (Ed25519, ECDSA) used across Solana.  
-This repository provides a **hybrid quantum-proof layer**: classical signatures remain for compatibility + NIST post-quantum algorithms (ML-DSA / Dilithium, SLH-DSA / SPHINCS+) for long-term security.
+This repository provides a **hybrid quantum-proof layer**: classical signatures remain for compatibility + NIST post-quantum algorithms (ML-DSA / Dilithium) for long-term security.
 
 **A new hope for people and protocols that must remain secure for decades.**
 
@@ -35,9 +35,9 @@ This repository provides a **hybrid quantum-proof layer**: classical signatures 
 ├──────────────────────────────────────────┤
 │  Hybrid Quantum-Proof Layer (this repo)              │
 │  • Ed25519 / Solana native signatures                  │
-│  • ML-DSA (Dilithium) hybrid binding                  │
-│  • Optional SLH-DSA (SPHINCS+) for high assurance     │
-│  • Key encapsulation & dual verification paths       │
+│  • ML-DSA-65 (Dilithium / FIPS 204) hybrid binding     │
+│  • Dual verification paths                           │
+│  • Explicit key binding to prevent substitution       │
 ├──────────────────────────────────────────┤
 │  Solana Runtime / Sealevel / BPF / Client SDKs          │
 └──────────────────────────────────────────┘
@@ -45,9 +45,10 @@ This repository provides a **hybrid quantum-proof layer**: classical signatures 
 
 ### Hybrid Signature Scheme
 1. Generate classical Solana keypair (Ed25519)
-2. Generate post-quantum keypair (ML-DSA-65 recommended)
-3. Bind both public keys into a single hybrid public key
-4. Sign with both algorithms; verification accepts either or both (configurable policy)
+2. Generate post-quantum keypair (ML-DSA-65)
+3. Bind both public keys via domain-separated hash
+4. Sign the message + binding with **both** algorithms
+5. Verification requires both signatures + matching binding (configurable)
 
 This gives immediate quantum resistance while remaining fully compatible with current Solana infrastructure.
 
@@ -56,18 +57,14 @@ This gives immediate quantum resistance while remaining fully compatible with cu
 ## Quick Start
 
 ```bash
-# Clone
 git clone https://github.com/robinnnn0101-ship-it/solana-hybrid-quantum-proof-layer.git
-cd solana-hybrid-quantum-proof-layer
+cd solana-hybrid-quantum-proof-layer/crates/hybrid-sig
 
-# (Rust library — coming in crates/)
+cargo test
 cargo build --release
-
-# (TypeScript client helpers — coming in sdk/)
-npm install && npm run build
 ```
 
-See `/examples` for wallet integration, program verification, and key generation.
+The core library (`hybrid-sig`) is fully functional with real ML-DSA-65 + Ed25519.
 
 ---
 
@@ -78,16 +75,15 @@ See `/examples` for wallet integration, program verification, and key generation
 ├── README.md
 ├── LICENSE
 ├── SECURITY.md
+├── CONTRIBUTING.md
 ├── docs/
 │   ├── architecture.md
 │   ├── threat-model.md
 │   └── hybrid-scheme.md
-├── crates/                  # Rust core (hybrid signatures)
-├── sdk/                     # TypeScript / JS helpers
-├── programs/                # Example Anchor programs
+├── crates/hybrid-sig/       # Working Rust core (Ed25519 + ML-DSA-65)
 ├── examples/
 ├── .github/workflows/
-└── scripts/
+└── ...
 ```
 
 ---
@@ -96,7 +92,7 @@ See `/examples` for wallet integration, program verification, and key generation
 
 - Clear threat model (classical + quantum adversaries)
 - Hybrid construction with explicit binding
-- Constant-time considerations documented
+- Uses NIST-standardized ML-DSA (FIPS 204) via RustCrypto
 - No single point of cryptographic failure
 - Designed for formal verification and third-party audit
 
@@ -106,20 +102,20 @@ See `/examples` for wallet integration, program verification, and key generation
 
 ## Status
 
-| Component              | Status          |
-|------------------------|-----------------|
- Hybrid signature design | Complete        |
- Rust core library       | In progress     |
- TypeScript SDK          | In progress     |
- Anchor program examples | Planned         |
- Audit / formal review   | Ready for review|
+| Component                    | Status          |
+|------------------------------|-----------------|
+ Hybrid signature design       | Complete        |
+ Rust core (Ed25519 + ML-DSA)  | **Working**     |
+ TypeScript SDK                | Planned         |
+ Anchor program examples       | Planned         |
+ Audit / formal review         | Ready for review|
 
 ---
 
 ## Contributing
 
 This is a Vexlore initiative. Issues, discussions, and PRs welcome.  
-See [CONTRIBUTING.md](CONTRIBUTING.md) (coming).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
