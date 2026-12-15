@@ -7,12 +7,15 @@
 //! Both public keys are bound via SHA-256 domain-separated hash.
 //! Signatures cover the message + binding to prevent substitution attacks.
 
+pub mod error;
 pub mod rotation;
 
 use sha2::{Digest, Sha256};
 use ed25519_dalek::{SigningKey as EdSigningKey, VerifyingKey as EdVerifyingKey, Signature as EdSignature, Signer, Verifier};
 use ml_dsa::{MlDsa65, Keypair as MlDsaKeypair, SigningKey as MlDsaSigningKey, VerifyingKey as MlDsaVerifyingKey, Signature as MlDsaSignature};
 use rand::rngs::OsRng;
+
+pub use error::HybridError;
 
 /// Domain separator for hybrid binding.
 const DOMAIN: &[u8] = b"VEXLORE-HYBRID-QP-SOLANA-v1";
@@ -79,6 +82,14 @@ impl HybridKeypair {
             binding: self.binding,
         }
     }
+
+    /// Public key bytes for export.
+    pub fn public_key_bytes(&self) -> (Vec<u8>, Vec<u8>) {
+        (
+            self.classical_pk.as_bytes().to_vec(),
+            self.pq_pk.as_bytes().to_vec(),
+        )
+    }
 }
 
 /// Verify hybrid signature.
@@ -89,7 +100,6 @@ pub fn verify_hybrid(
     message: &[u8],
     sig: &HybridSignature,
 ) -> bool {
-    // Recompute binding to prevent substitution
     let expected_binding = hybrid_binding(classical_pk.as_bytes(), pq_pk.as_bytes());
     if expected_binding != sig.binding {
         return false;
@@ -138,7 +148,32 @@ mod tests {
 
         let sig = kp1.sign(msg);
 
-        // Wrong PQ public key should fail binding check
         assert!(!verify_hybrid(&kp1.classical_pk, &kp2.pq_pk, msg, &sig));
+    }
+
+    #[test]
+    fn multiple_messages() {
+        let kp = HybridKeypair::generate();
+        for i in 0..5 {
+            let msg = format!("message {}", i).into_bytes();
+            let sig = kp.sign(&msg);
+            assert!(verify_hybrid(&kp.classical_pk, &kp.pq_pk, &msg, &sig));
+        }
+    }
+
+    #[test]
+    fn empty_message() {
+        let kp = HybridKeypair::generate();
+        let msg = b"";
+        let sig = kp.sign(msg);
+        assert!(verify_hybrid(&kp.classical_pk, &kp.pq_pk, msg, &sig));
+    }
+
+    #[test]
+    fn public_key_export() {
+        let kp = HybridKeypair::generate();
+        let (c, p) = kp.public_key_bytes();
+        assert_eq!(c.len(), 32);
+        assert!(!p.is_empty());
     }
 }
