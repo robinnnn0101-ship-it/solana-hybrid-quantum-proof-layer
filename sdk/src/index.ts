@@ -10,13 +10,17 @@ export {
   type HybridPayload,
 } from "./crypto";
 
-export interface HybridPublicKey {
-  classical: Uint8Array;
-  pq: Uint8Array;
-  binding: Uint8Array;
-}
+export {
+  AlgorithmId,
+  type HybridKeypairInfo,
+  type HybridSignatureInfo,
+  type VerificationResult,
+  type RotationStatement,
+} from "./types";
 
-export interface HybridSignature {
+export { checkBinding, structureVerification } from "./verify";
+
+export interface HybridPublicKey {
   classical: Uint8Array;
   pq: Uint8Array;
   binding: Uint8Array;
@@ -33,8 +37,3 @@ export function createHybridPublicKey(
 export const DOMAIN_SEPARATOR = new TextEncoder().encode(
   "VEXLORE-HYBRID-QP-SOLANA-v1"
 );
-
-export default {
-  createHybridPublicKey,
-  DOMAIN_SEPARATOR,
-};
