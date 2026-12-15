@@ -17,3 +17,7 @@ ml-dsa = "0.1"
 
 [dev-dependencies]
 hex = "0.4"
+
+[[bin]]
+name = "hybrid-cli"
+path = "src/bin/hybrid-cli.rs"
