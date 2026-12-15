@@ -58,13 +58,13 @@ This gives immediate quantum resistance while remaining fully compatible with cu
 
 ```bash
 git clone https://github.com/robinnnn0101-ship-it/solana-hybrid-quantum-proof-layer.git
-cd solana-hybrid-quantum-proof-layer/crates/hybrid-sig
 
-cargo test
-cargo build --release
+# Rust core
+cd crates/hybrid-sig && cargo test && cargo build --release
+
+# TypeScript SDK
+cd ../../sdk && npm install && npm run build
 ```
-
-The core library (`hybrid-sig`) is fully functional with real ML-DSA-65 + Ed25519.
 
 ---
 
@@ -77,10 +77,9 @@ The core library (`hybrid-sig`) is fully functional with real ML-DSA-65 + Ed2551
 ├── SECURITY.md
 ├── CONTRIBUTING.md
 ├── docs/
-│   ├── architecture.md
-│   ├── threat-model.md
-│   └── hybrid-scheme.md
-├── crates/hybrid-sig/       # Working Rust core (Ed25519 + ML-DSA-65)
+├── crates/hybrid-sig/          # Working Rust core (Ed25519 + ML-DSA-65)
+├── programs/hybrid-verifier/   # Anchor program interface
+├── sdk/                        # TypeScript SDK
 ├── examples/
 ├── .github/workflows/
 └── ...
@@ -106,8 +105,8 @@ The core library (`hybrid-sig`) is fully functional with real ML-DSA-65 + Ed2551
 |------------------------------|-----------------|
  Hybrid signature design       | Complete        |
  Rust core (Ed25519 + ML-DSA)  | **Working**     |
- TypeScript SDK                | Planned         |
- Anchor program examples       | Planned         |
+ TypeScript SDK                | **Ready**       |
+ Anchor program                | **Scaffolded**  |
  Audit / formal review         | Ready for review|
 
 ---
