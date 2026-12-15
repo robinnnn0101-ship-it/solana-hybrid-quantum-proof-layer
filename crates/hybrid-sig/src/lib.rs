@@ -7,6 +7,8 @@
 //! Both public keys are bound via SHA-256 domain-separated hash.
 //! Signatures cover the message + binding to prevent substitution attacks.
 
+pub mod rotation;
+
 use sha2::{Digest, Sha256};
 use ed25519_dalek::{SigningKey as EdSigningKey, VerifyingKey as EdVerifyingKey, Signature as EdSignature, Signer, Verifier};
 use ml_dsa::{MlDsa65, Keypair as MlDsaKeypair, SigningKey as MlDsaSigningKey, VerifyingKey as MlDsaVerifyingKey, Signature as MlDsaSignature};
